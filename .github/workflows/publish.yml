@@ -23,4 +23,4 @@ jobs:
       - run: npm ci
 
       - name: Publish to Visual Studio Marketplace via Trusted Publishing
-        run: npx @vscode/vsce publish --oidc
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc
