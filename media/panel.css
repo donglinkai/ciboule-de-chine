@@ -649,6 +649,38 @@ body[data-scheme="international"] .book-row.bid .book-price { color: #4ec9b0; }
   font-weight: 600;
 }
 
+.chip-ranges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.chip-ranges-label {
+  margin-right: 2px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+}
+
+.chip-range {
+  padding: 3px 9px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-button-secondaryBackground);
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.chip-range:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.chip-range.active {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
 .chart-reload {
   margin-left: auto;
   padding: 2px 8px;

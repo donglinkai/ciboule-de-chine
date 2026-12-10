@@ -6,6 +6,7 @@ export interface StockKey {
   code: string;
   secid: string;
   displayCode: string;
+  exchange?: 'sh' | 'sz' | 'bj';
 }
 
 export interface StockQuote extends StockKey {
@@ -79,6 +80,7 @@ function buildKey(market: Market, code: string, exchange?: string): StockKey {
   let secid: string;
   let displayCode: string;
   let key: string;
+  let normalizedExchange: 'sh' | 'sz' | 'bj' | undefined;
   if (market === 'cn') {
     const inferred = /^[69]/.test(code) ? '1' : '0';
     const explicit = exchange === 'sh' ? '1' : exchange === 'sz' || exchange === 'bj' ? '0' : undefined;
@@ -86,6 +88,9 @@ function buildKey(market: Market, code: string, exchange?: string): StockKey {
     secid = `${prefix}.${code}`;
     displayCode = code;
     key = explicit && explicit !== inferred ? `${market}:${prefix}.${code}` : `${market}:${code}`;
+    normalizedExchange = exchange === 'sh' || exchange === 'sz' || exchange === 'bj'
+      ? exchange
+      : prefix === '1' ? 'sh' : /^[48]/.test(code) ? 'bj' : 'sz';
   } else if (market === 'hk') {
     const padded = code.padStart(5, '0');
     secid = `116.${padded}`;
@@ -103,7 +108,24 @@ function buildKey(market: Market, code: string, exchange?: string): StockKey {
     code: displayCode,
     secid,
     displayCode,
+    exchange: normalizedExchange,
   };
+}
+
+export function getCnExchange(key: StockKey): 'sh' | 'sz' | 'bj' | undefined {
+  if (key.market !== 'cn') {
+    return undefined;
+  }
+  if (key.exchange) {
+    return key.exchange;
+  }
+  if (key.secid.startsWith('1.')) {
+    return 'sh';
+  }
+  if (/^[48]/.test(key.code)) {
+    return 'bj';
+  }
+  return 'sz';
 }
 
 export function parseStockCode(input: string): StockKey | undefined {

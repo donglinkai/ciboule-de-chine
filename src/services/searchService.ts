@@ -1,4 +1,4 @@
-import { Market, parseStockCode, SearchResult } from '../models/stock';
+import { Market, parseStockCode, SearchResult, StockKey } from '../models/stock';
 import { fetchText } from './http';
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ function decodeUnicode(text: string): string {
 
 function parseHint(hint: string): SearchResult | undefined {
   const parts = hint.split('~');
-  if (parts.length < 4 || !parts[4]?.startsWith('GP')) {
+  if (parts.length < 5 || !/^(GP|ZS)/.test(parts[4])) {
     return undefined;
   }
 
@@ -38,6 +38,39 @@ function parseHint(hint: string): SearchResult | undefined {
   };
 }
 
+function parseExactStockKey(term: string): StockKey | undefined {
+  const upper = term.toUpperCase();
+  const hasExplicitMarket = /^(SH|SZ|BJ|HK|US)/.test(upper) || /\.(SH|SZ|BJ|HK|US)$/.test(upper);
+  if (!hasExplicitMarket && !/^\d+$/.test(term)) {
+    return undefined;
+  }
+
+  const key = parseStockCode(term);
+  if (!key) {
+    return undefined;
+  }
+  if (key.market === 'cn' && !/^\d{6}$/.test(key.code)) {
+    return undefined;
+  }
+  if (key.market === 'hk' && !/^\d{1,5}$/.test(key.code)) {
+    return undefined;
+  }
+  return key;
+}
+
+function prioritizeExactResult(term: string, items: SearchResult[]): SearchResult[] {
+  const exactKey = parseExactStockKey(term);
+  if (!exactKey) {
+    return items;
+  }
+
+  const exact = items.find((item) => item.key === exactKey.key);
+  const target: SearchResult = exact
+    ? { ...exact }
+    : { ...exactKey, name: exactKey.displayCode, pinyin: '' };
+  return [target, ...items.filter((item) => item.key !== exactKey.key)];
+}
+
 export async function searchStocks(keyword: string): Promise<SearchResult[]> {
   const term = keyword.trim();
   if (!term) {
@@ -47,7 +80,7 @@ export async function searchStocks(keyword: string): Promise<SearchResult[]> {
   const cacheKey = term.toLowerCase();
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_MS) {
-    return cached.items;
+    return prioritizeExactResult(term, cached.items);
   }
 
   let items: SearchResult[] = [];
@@ -63,6 +96,8 @@ export async function searchStocks(keyword: string): Promise<SearchResult[]> {
   } catch {
     // 搜索接口不可用时，允许直接输入代码添加
   }
+
+  items = prioritizeExactResult(term, items);
 
   if (items.length === 0) {
     const key = parseStockCode(term);

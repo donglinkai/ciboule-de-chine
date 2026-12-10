@@ -1,4 +1,4 @@
-import { OrderBook, OrderLevel, StockKey, StockQuote } from '../models/stock';
+import { getCnExchange, OrderBook, OrderLevel, StockKey, StockQuote } from '../models/stock';
 import { fetchArrayBuffer, fetchJson, mapSettledWithLimit } from './http';
 
 const FIELDS = 'f43,f44,f45,f46,f47,f48,f49,f50,f51,f52,f57,f58,f59,f60,f71,f84,f85,f116,f117,f162,f167,f168,f169,f170,f171,f173';
@@ -114,13 +114,7 @@ function tencentSymbol(key: StockKey): string {
   if (key.market === 'us') {
     return `us${key.code}`;
   }
-  if (/^[69]/.test(key.code)) {
-    return `sh${key.code}`;
-  }
-  if (/^[48]/.test(key.code)) {
-    return `bj${key.code}`;
-  }
-  return `sz${key.code}`;
+  return `${getCnExchange(key) ?? 'sz'}${key.code}`;
 }
 
 function sinaSymbol(key: StockKey): string {

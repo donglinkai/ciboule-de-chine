@@ -1,12 +1,23 @@
-import { StockKey } from '../models/stock';
+import { getCnExchange, StockKey } from '../models/stock';
 import { fetchJson } from './http';
 
 const UT = 'fa5fd1943c7b386f172d6893dbfba10b';
 const CACHE_MS = 5 * 60 * 1000;
 const BIN_COUNT = 160;
-const BAR_COUNT = 250;
+const BAR_COUNT = 2500;
+
+export type ChipPeriod = '1m' | '3m' | '6m' | '1y' | '10y';
+
+const PERIOD_DAYS: Record<ChipPeriod, number> = {
+  '1m': 30,
+  '3m': 90,
+  '6m': 180,
+  '1y': 365,
+  '10y': 3650,
+};
 
 interface ChipBar {
+  date: number;
   open: number;
   close: number;
   high: number;
@@ -55,13 +66,7 @@ function sinaSymbol(key: StockKey): string {
   if (key.market === 'hk' || key.market === 'us') {
     return '';
   }
-  if (/^[69]/.test(key.code)) {
-    return `sh${key.code}`;
-  }
-  if (/^[48]/.test(key.code)) {
-    return `bj${key.code}`;
-  }
-  return `sz${key.code}`;
+  return `${getCnExchange(key) ?? 'sz'}${key.code}`;
 }
 
 async function getEastmoneyBars(key: StockKey): Promise<ChipBar[]> {
@@ -71,6 +76,7 @@ async function getEastmoneyBars(key: StockKey): Promise<ChipBar[]> {
   const bars = lines.map((line) => {
     const parts = line.split(',');
     return {
+      date: Date.parse(parts[0] || ''),
       open: number(parts[1]),
       close: number(parts[2]),
       high: number(parts[3]),
@@ -78,7 +84,7 @@ async function getEastmoneyBars(key: StockKey): Promise<ChipBar[]> {
       volume: number(parts[5]),
       turnover: number(parts[10]),
     };
-  }).filter((bar) => bar.high > 0 && bar.low > 0 && bar.volume > 0);
+  }).filter((bar) => bar.high > 0 && bar.low > 0 && bar.volume > 0 && Number.isFinite(bar.date));
   if (bars.length === 0) {
     throw new Error('东方财富筹码数据为空');
   }
@@ -96,17 +102,27 @@ async function getSinaBars(key: StockKey): Promise<ChipBar[]> {
     throw new Error('新浪筹码数据为空');
   }
   const bars = list.map((item) => ({
+    date: Date.parse(String(item.day || item.date || '')),
     open: number(item.open),
     close: number(item.close),
     high: number(item.high),
     low: number(item.low),
     volume: number(item.volume),
     turnover: 0,
-  })).filter((bar) => bar.high > 0 && bar.low > 0 && bar.volume > 0);
+  })).filter((bar) => bar.high > 0 && bar.low > 0 && bar.volume > 0 && Number.isFinite(bar.date));
   if (bars.length === 0) {
     throw new Error('新浪筹码数据为空');
   }
   return bars;
+}
+
+function filterByPeriod(bars: ChipBar[], period: ChipPeriod): ChipBar[] {
+  if (bars.length === 0) {
+    return bars;
+  }
+  const latest = bars[bars.length - 1].date;
+  const cutoff = latest - PERIOD_DAYS[period] * 24 * 60 * 60 * 1000;
+  return bars.filter((bar) => bar.date >= cutoff);
 }
 
 function costRange(points: ChipPoint[], from: number, to: number): ChipRange {
@@ -218,11 +234,18 @@ export async function getChipDistribution(
   key: StockKey,
   currentPrice: number,
   floatShares: number,
+  period: ChipPeriod = '1y',
   force = false
 ): Promise<ChipDistribution> {
-  const cacheKey = `chip:${key.key}`;
+  const cacheKey = `chip:${key.key}:${period}`;
   const cached = cache.get(cacheKey);
-  if (!force && cached && Date.now() - cached.at < CACHE_MS) {
+  if (force) {
+    for (const item of cache.keys()) {
+      if (item.startsWith(`chip:${key.key}:`)) {
+        cache.delete(item);
+      }
+    }
+  } else if (cached && Date.now() - cached.at < CACHE_MS) {
     return cached.data;
   }
 
@@ -237,12 +260,12 @@ export async function getChipDistribution(
     turnoverFallback = true;
   }
 
-  const data = compute(bars, floatShares, currentPrice, source, turnoverFallback);
+  const data = compute(filterByPeriod(bars, period), floatShares, currentPrice, source, turnoverFallback);
   if (!data) {
-    if (cached) {
+    if (cached && !force) {
       return { ...cached.data, stale: true };
     }
-    throw new Error('筹码分布数据不足');
+    throw new Error('所选时间区间内的筹码数据不足');
   }
   cache.set(cacheKey, { data, at: Date.now() });
   return data;

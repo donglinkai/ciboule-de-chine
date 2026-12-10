@@ -8,7 +8,7 @@ import {
   WatchItem,
 } from '../models/stock';
 import { ChartPeriod, getKlines, getTrends, TrendData } from '../services/chartService';
-import { getChipDistribution } from '../services/chipService';
+import { ChipPeriod, getChipDistribution } from '../services/chipService';
 import { searchStocks } from '../services/searchService';
 import { getOrderBook, getQuote, getQuotes } from '../services/stockApi';
 import { WatchlistService } from '../services/watchlistService';
@@ -290,8 +290,12 @@ export class StockPanelProvider implements vscode.Disposable {
               this.post({ type: 'chartError', chart, message: '筹码分布目前仅支持 A 股' });
               return;
             }
+            const requestedPeriod = String(message.period || '');
+            const validPeriods: ChipPeriod[] = ['1m', '3m', '6m', '1y', '10y'];
+            const period: ChipPeriod = validPeriods.includes(requestedPeriod as ChipPeriod)
+              ? requestedPeriod as ChipPeriod : '1y';
             const quote = await getQuote(stock, false);
-            const chip = await getChipDistribution(stock, quote.price, quote.floatShares, !!message.force);
+            const chip = await getChipDistribution(stock, quote.price, quote.floatShares, period, !!message.force);
             data = chip;
             stale = !!chip.stale;
           } else if (chart === 'trend') {

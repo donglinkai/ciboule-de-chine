@@ -21,6 +21,7 @@
   let chartData = null;
   let chartLoading = false;
   let hoverIndex = -1;
+  let chipPeriod = '1y';
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -166,6 +167,13 @@
       '<button class="chart-tab" data-action="chart" data-chart="month">月K</button>' +
       '<button class="chart-tab" data-action="chart" data-chart="chip">筹码</button>' +
       '<button class="ghost chart-reload" data-action="reloadChart" title="刷新图表">↻</button>' +
+      '</div><div id="chip-ranges" class="chip-ranges hidden">' +
+      '<span class="chip-ranges-label">区间</span>' +
+      '<button class="chip-range" data-action="chipRange" data-period="1m">近1月</button>' +
+      '<button class="chip-range" data-action="chipRange" data-period="3m">近3月</button>' +
+      '<button class="chip-range" data-action="chipRange" data-period="6m">近6月</button>' +
+      '<button class="chip-range active" data-action="chipRange" data-period="1y">近1年</button>' +
+      '<button class="chip-range" data-action="chipRange" data-period="10y">近10年</button>' +
       '</div><div class="chart-wrap"><canvas id="chart-canvas"></canvas>' +
       '<div id="chart-tooltip" class="chart-tooltip hidden"></div>' +
       '<div id="chart-stale" class="chart-stale hidden">缓存数据</div>' +
@@ -175,7 +183,18 @@
     currentChart = 'trend';
     chartData = null;
     hoverIndex = -1;
+    chipPeriod = '1y';
     requestChart('trend');
+  }
+
+  function updateChipRanges() {
+    const box = document.getElementById('chip-ranges');
+    if (box) {
+      box.classList.toggle('hidden', currentChart !== 'chip');
+    }
+    document.querySelectorAll('.chip-range').forEach(function (button) {
+      button.classList.toggle('active', button.dataset.period === chipPeriod);
+    });
   }
 
   function renderError(message) {
@@ -196,8 +215,9 @@
     document.querySelectorAll('.chart-tab').forEach(function (tab) {
       tab.classList.toggle('active', tab.dataset.chart === chart);
     });
+    updateChipRanges();
     setChartStale(false);
-    vscode.postMessage({ type: 'chart', chart: chart, force: !!force });
+    vscode.postMessage({ type: 'chart', chart: chart, force: !!force, period: chipPeriod });
   }
 
   function setupCanvas(canvas) {
@@ -493,9 +513,10 @@
     marker(data.currentPrice, colors.muted, '现价 ' + num(data.currentPrice).toFixed(2));
     marker(data.avgCost, colors.line, '平均成本 ' + num(data.avgCost).toFixed(2));
 
+    const periodLabels = { '1m': '近1月', '3m': '近3月', '6m': '近6月', '1y': '近1年', '10y': '近10年' };
     ctx.fillStyle = colors.muted;
     ctx.textAlign = 'left';
-    ctx.fillText('获利 ' + num(data.profitRatio).toFixed(1) + '%  ·  90%成本 ' +
+    ctx.fillText((periodLabels[chipPeriod] || '近1年') + ' · 获利 ' + num(data.profitRatio).toFixed(1) + '%  ·  90%成本 ' +
       num(data.range90 && data.range90.low).toFixed(2) + '~' + num(data.range90 && data.range90.high).toFixed(2) +
       '  ·  集中度 ' + num(data.range90 && data.range90.concentration).toFixed(1) + '%', left, 16);
   }
@@ -577,6 +598,12 @@
       } else if (action === 'chart') {
         if (button.dataset.chart !== currentChart || !chartData) {
           requestChart(button.dataset.chart);
+        }
+      } else if (action === 'chipRange') {
+        if (button.dataset.period !== chipPeriod) {
+          chipPeriod = button.dataset.period;
+          updateChipRanges();
+          requestChart('chip');
         }
       } else if (action === 'reloadChart') {
         requestChart(currentChart, true);
