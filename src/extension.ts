@@ -11,10 +11,11 @@ interface StockQuickPickItem extends vscode.QuickPickItem {
 
 let refreshTimer: NodeJS.Timeout | undefined;
 let lastRemoved: { item: WatchItem; index: number } | undefined;
+let refreshing = false;
 
 export function activate(context: vscode.ExtensionContext): void {
   const watchlist = new WatchlistService(context);
-  const tree = new WatchlistProvider(watchlist);
+  const tree = new WatchlistProvider(watchlist, context.extensionUri);
   const treeView = vscode.window.createTreeView('stockViewer.watchlist', {
     treeDataProvider: tree,
     dragAndDropController: tree,
@@ -30,6 +31,8 @@ export function activate(context: vscode.ExtensionContext): void {
   function updateStatusBar(): void {
     const config = vscode.workspace.getConfiguration('ciboule');
     const count = watchlist.getItems().length;
+    treeView.title = `自选股 (${count})`;
+    treeView.message = count === 0 ? '点击 + 添加第一只自选股' : undefined;
     if (!config.get<boolean>('showStatusBar', true) || count === 0) {
       statusBar.hide();
       return;
@@ -48,10 +51,18 @@ export function activate(context: vscode.ExtensionContext): void {
     statusBar.show();
   }
 
-  async function refreshAll(force = true): Promise<void> {
-    await tree.refresh(force);
-    await panel.refresh(force);
-    updateStatusBar();
+  async function refreshAll(force = true, panelForce = false): Promise<void> {
+    if (refreshing) {
+      return;
+    }
+    refreshing = true;
+    try {
+      await tree.refresh(force);
+      await panel.refresh(panelForce);
+      updateStatusBar();
+    } finally {
+      refreshing = false;
+    }
   }
 
   async function undoRemove(): Promise<void> {
@@ -176,7 +187,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
 
   register('stockViewer.refreshWatchlist', async () => {
-    await refreshAll();
+    await refreshAll(true, true);
   });
 
   register('stockViewer.removeFromWatchlist', async (item?: WatchTreeItem) => {

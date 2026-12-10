@@ -72,11 +72,11 @@ npm run compile
 
 ## 关于发布到 VS Code 插件市场
 
-技术上**可以**发布，但当前版本还不能直接发：
+发布者 ID 已设为 `dongkai`，扩展完整 ID 为 `dongkai.ciboule-de-chine`。发布前还需：
 
-1. `package.json` 中的 `publisher` 目前是 `local`，需改成你在 [Marketplace Publisher Management](https://marketplace.visualstudio.com/manage) 注册的真实发布者 ID。
-2. 需要 Azure DevOps 账号和 Personal Access Token，并用 `@vscode/vsce` 执行 `vsce package` / `vsce publish`。
-3. 需要补充 `LICENSE` 文件（清单里声明了 MIT，但仓库里还没有文件）。
+1. 准备 Azure DevOps 账号与 Personal Access Token（用于 `vsce publish` 认证）。
+2. 安装打包工具：`npm i -g @vscode/vsce`。
+3. 执行 `vsce package` 生成 `.vsix`，或 `vsce publish` 直接上架。
 4. 本插件依赖第三方公开行情接口，未获得其官方授权，审核与长期稳定性存在不确定性；如要公开发布，建议评估合规风险，并在描述中明确数据来源与免责声明。
 
 如果只是自己用或团队内分发，用 `vsce package` 生成 `.vsix` 后手动安装即可，无需上架。

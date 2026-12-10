@@ -36,6 +36,7 @@ export interface StockQuote extends StockKey {
   floatShares: number;
   updatedAt: number;
   source: string;
+  stale?: boolean;
 }
 
 export interface OrderLevel {
@@ -47,6 +48,7 @@ export interface OrderBook {
   bids: OrderLevel[];
   asks: OrderLevel[];
   updatedAt: number;
+  stale?: boolean;
 }
 
 export interface WatchItem extends StockKey {

@@ -77,10 +77,27 @@ input:focus {
   margin-bottom: 12px;
 }
 
+.list-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 h2 {
   margin: 0;
-  font-size: 1.15em;
+  font-size: 1.25em;
   font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.count-badge {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 0.8em;
+  text-align: center;
 }
 
 .toolbar {
@@ -88,62 +105,209 @@ h2 {
   gap: 6px;
 }
 
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .add-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
-table {
+.input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 1.1em;
+  pointer-events: none;
+}
+
+.input-wrap input {
+  width: 100%;
+  padding-left: 30px;
+}
+
+.list-shell {
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+
+.quote-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 
-th {
+.quote-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
   text-align: left;
-  font-weight: 500;
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.4px;
   color: var(--vscode-descriptionForeground);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   border-bottom: 1px solid var(--vscode-panel-border);
-  padding: 6px 8px;
   white-space: nowrap;
 }
 
-th.num,
-td.num {
+.quote-table th.num,
+.quote-table td.num {
   text-align: right;
 }
 
-td {
-  padding: 8px;
+.quote-table td {
+  padding: 10px;
   border-bottom: 1px solid var(--vscode-panel-border);
+  vertical-align: middle;
   white-space: nowrap;
 }
 
-tbody tr {
-  cursor: pointer;
+.quote-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
-tbody tr:hover {
+.quote-table tbody tr {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.quote-table tbody tr:hover {
   background: var(--vscode-list-hoverBackground);
 }
 
-tbody tr.dragging {
+.quote-table tbody tr.dragging {
   opacity: 0.4;
+}
+
+.rank-col {
+  width: 44px;
+}
+
+.quote-table td.rank-col {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.8em;
+}
+
+.drag-dot {
+  display: block;
+  line-height: 1;
+  opacity: 0.45;
+  cursor: grab;
+}
+
+.rank {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--vscode-editor-font-family);
+  opacity: 0.75;
+}
+
+.stock-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.stock-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
 }
 
 .code {
   color: var(--vscode-descriptionForeground);
   font-family: var(--vscode-editor-font-family);
+  font-size: 0.85em;
 }
 
 .market {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: 0 6px;
-  margin-left: 6px;
-  border-radius: 10px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 999px;
   background: var(--vscode-badge-background);
   color: var(--vscode-badge-foreground);
-  font-size: 0.85em;
+  font-size: 0.75em;
+}
+
+.market-cn { border-color: rgba(78, 201, 176, 0.35); color: var(--vscode-charts-green); }
+.market-hk { border-color: rgba(229, 192, 123, 0.35); color: var(--vscode-charts-yellow); }
+.market-us { border-color: rgba(78, 154, 240, 0.35); color: var(--vscode-charts-blue); }
+
+.fail-tag {
+  padding: 0 5px;
+  border: 1px solid var(--vscode-errorForeground);
+  border-radius: 999px;
+  color: var(--vscode-errorForeground);
+  font-size: 0.72em;
+}
+
+.row-failed .stock-name,
+.row-failed .price-col {
+  color: var(--vscode-descriptionForeground);
+}
+
+.price-col {
+  font-family: var(--vscode-editor-font-family);
+  font-weight: 600;
+}
+
+.change-col {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.92em;
+}
+
+.change-col.muted,
+.change-pill.muted {
+  color: var(--vscode-descriptionForeground);
+  border-color: var(--vscode-panel-border);
+}
+
+.change-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 82px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.88em;
+  overflow: hidden;
+}
+
+.change-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--bar, 0%);
+  background: currentColor;
+  opacity: 0.12;
+}
+
+.action-col {
+  width: 44px;
 }
 
 .remove {
@@ -151,6 +315,13 @@ tbody tr.dragging {
   background: transparent;
   color: var(--vscode-descriptionForeground);
   border-color: transparent;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.quote-table tbody tr:hover .remove,
+.quote-table tbody tr:focus-within .remove {
+  opacity: 1;
 }
 
 .remove:hover {
@@ -159,15 +330,58 @@ tbody tr.dragging {
 }
 
 .empty {
-  padding: 32px 0;
+  padding: 0 !important;
+}
+
+.empty-state {
+  padding: 40px 16px;
   text-align: center;
   color: var(--vscode-descriptionForeground);
 }
 
+.empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 10px;
+  border: 1px dashed var(--vscode-panel-border);
+  border-radius: 12px;
+  color: var(--vscode-textLink-foreground);
+  font-size: 1.4em;
+}
+
+.empty-title {
+  color: var(--vscode-editor-foreground);
+  font-weight: 600;
+}
+
+.empty-hint {
+  margin-top: 4px;
+  font-size: 0.9em;
+}
+
 .list-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 10px;
   color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
+  font-size: 0.85em;
+}
+
+.foot-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vscode-charts-green);
+  box-shadow: 0 0 0 3px rgba(78, 201, 176, 0.15);
+}
+
+.foot-sep {
+  opacity: 0.5;
 }
 
 .detail-head {
@@ -202,6 +416,29 @@ tbody tr.dragging {
   margin-top: 6px;
   color: var(--vscode-descriptionForeground);
   font-size: 0.9em;
+}
+
+.stale-tag {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--vscode-charts-yellow);
+  border-radius: 3px;
+  color: var(--vscode-charts-yellow);
+  font-size: 0.75em;
+  vertical-align: middle;
+}
+
+.chart-stale {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 2px 6px;
+  border: 1px solid var(--vscode-charts-yellow);
+  border-radius: 3px;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-charts-yellow);
+  font-size: 0.8em;
 }
 
 .detail-actions {
@@ -342,9 +579,34 @@ body[data-scheme="international"] .book-row.bid .book-price { color: #4ec9b0; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  th.market-col,
-  td.market-col {
+  .quote-table th:nth-child(4),
+  .quote-table td:nth-child(4) {
     display: none;
+  }
+
+  .quote-table .rank-col {
+    width: 32px;
+  }
+
+  .change-pill {
+    min-width: 70px;
+  }
+
+  .list-head {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .market,
+  .change-pill {
+    background: transparent;
+  }
+
+  .change-pill::before,
+  .foot-dot {
+    box-shadow: none;
+    opacity: 0;
   }
 }
 

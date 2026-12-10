@@ -42,33 +42,69 @@
     }, 5000);
   }
 
+  function setChartStale(stale) {
+    const el = document.getElementById('chart-stale');
+    if (el) {
+      el.classList.toggle('hidden', !stale);
+    }
+  }
+
   function renderList(message) {
     const rows = message.rows || [];
+    const validRows = rows.filter(function (row) { return !row.failed; });
+    const average = validRows.length
+      ? validRows.reduce(function (sum, row) { return sum + num(row.changePercentValue); }, 0) / validRows.length
+      : 0;
+    const averageClass = average >= 0 ? 'up' : 'down';
+    const averageText = (average >= 0 ? '+' : '') + average.toFixed(2) + '%';
     const body = rows.length
-      ? rows.map(function (row) {
+      ? rows.map(function (row, index) {
+          const failed = !!row.failed;
           const cls = row.up ? 'up' : 'down';
-          const magnitude = Math.abs(num(row.changePercent));
-          const strong = magnitude >= 3 ? ' strong' : '';
-          return '<tr draggable="true" data-index="' + row.index + '" data-key="' + esc(row.key) + '">' +
-            '<td>' + esc(row.name) + '</td>' +
-            '<td class="market-col"><span class="code">' + esc(row.code) + '</span><span class="market">' + esc(row.market) + '</span></td>' +
-            '<td class="num">' + esc(row.price) + '</td>' +
-            '<td class="num ' + cls + strong + '">' + esc(row.change) + '</td>' +
-            '<td class="num ' + cls + strong + '">' + esc(row.changePercent) + '</td>' +
-            '<td class="num"><button class="remove" data-action="remove" data-key="' + esc(row.key) + '" title="移除自选">✕</button></td>' +
+          const changeCls = failed ? 'muted' : cls + (Math.abs(num(row.changePercentValue)) >= 3 ? ' strong' : '');
+          const bar = Math.min(100, Math.abs(num(row.changePercentValue)) / 5 * 100).toFixed(1);
+          const marketType = row.marketType || 'cn';
+          const arrow = failed ? '' : (row.up ? '▲ ' : '▼ ');
+          return '<tr draggable="true" class="quote-row' + (failed ? ' row-failed' : '') +
+            '" data-index="' + row.index + '" data-key="' + esc(row.key) + '">' +
+            '<td class="rank-col"><span class="drag-dot" aria-hidden="true">⠿</span>' +
+            '<span class="rank">' + String(index + 1).padStart(2, '0') + '</span></td>' +
+            '<td class="name-col"><div class="stock-name">' + esc(row.name) +
+            (row.stale ? ' <span class="stale-tag">缓存</span>' : '') + '</div>' +
+            '<div class="stock-sub"><span class="code">' + esc(row.code) + '</span>' +
+            '<span class="market market-' + esc(marketType) + '">' + esc(row.market) + '</span>' +
+            (failed ? '<span class="fail-tag">失败</span>' : '') + '</div></td>' +
+            '<td class="num price-col">' + esc(row.price) + '</td>' +
+            '<td class="num change-col ' + changeCls + '">' + esc(row.change) + '</td>' +
+            '<td class="num"><span class="change-pill ' + changeCls +
+            '" style="--bar:' + bar + '%">' + arrow + esc(row.changePercent) + '</span></td>' +
+            '<td class="num action-col"><button class="remove" data-action="remove" data-key="' + esc(row.key) +
+            '" title="移除自选" aria-label="移除 ' + esc(row.name) + '">✕</button></td>' +
             '</tr>';
         }).join('')
-      : '<tr><td colspan="6" class="empty">还没有自选股，在上方输入代码添加第一只</td></tr>';
+      : '<tr><td colspan="6" class="empty"><div class="empty-state">' +
+        '<div class="empty-icon" aria-hidden="true">＋</div>' +
+        '<div class="empty-title">还没有自选股</div>' +
+        '<div class="empty-hint">输入代码 / 名称 / 拼音，回车添加第一只</div>' +
+        '</div></td></tr>';
 
     app.innerHTML =
-      '<div class="list-head"><h2>自选股 (' + rows.length + ')</h2>' +
-      '<div class="toolbar"><button class="ghost" data-action="refresh" title="刷新行情">↻ 刷新</button></div></div>' +
-      '<div class="add-row"><input id="add-input" placeholder="输入代码 / 名称 / 拼音，回车添加..." autocomplete="off">' +
-      '<button data-action="add">添加</button></div>' +
-      '<table><thead><tr><th>名称</th><th class="market-col">代码</th><th class="num">现价</th>' +
-      '<th class="num">涨跌额</th><th class="num">涨跌幅</th><th></th></tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="list-foot">共 ' + rows.length + ' 只 · 更新于 ' +
-      new Date(message.updatedAt).toLocaleTimeString('zh-CN') + ' · 行情延迟约 15 分钟</div>';
+      '<div class="list-head"><div class="list-title"><h2>自选股</h2>' +
+      '<span class="count-badge">' + rows.length + '</span></div>' +
+      '<div class="toolbar"><button class="ghost" data-action="refresh" title="刷新行情">' +
+      '<span aria-hidden="true">↻</span> 刷新</button></div></div>' +
+      '<div class="add-row"><div class="input-wrap"><span class="search-icon" aria-hidden="true">⌕</span>' +
+      '<input id="add-input" placeholder="输入代码 / 名称 / 拼音，回车添加..." autocomplete="off" aria-label="添加自选股">' +
+      '</div><button data-action="add">添加</button></div>' +
+      '<div class="list-shell"><table class="quote-table"><thead><tr>' +
+      '<th class="rank-col"></th><th>名称 / 代码</th><th class="num">现价</th>' +
+      '<th class="num">涨跌额</th><th class="num">涨跌幅</th><th class="num action-col"></th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="list-foot"><span class="foot-dot" aria-hidden="true"></span>' +
+      '<span>共 ' + rows.length + ' 只</span><span class="foot-sep">·</span>' +
+      '<span class="' + averageClass + '">平均 ' + averageText + '</span><span class="foot-sep">·</span>' +
+      '<span>更新于 ' + new Date(message.updatedAt).toLocaleTimeString('zh-CN') + '</span>' +
+      '<span class="foot-sep">·</span><span>行情延迟约 15 分钟</span></div>';
 
     const input = document.getElementById('add-input');
     if (input) {
@@ -120,7 +156,7 @@
       '<div class="change ' + (message.up ? 'up' : 'down') + '">' +
       esc(message.change) + ' (' + esc(message.changePercent) + ')</div>' +
       '<div class="meta">更新 ' + esc(message.updatedAt) + ' · ' + esc(message.source) +
-      ' · 行情延迟约 15 分钟</div></div>' +
+      ' · 行情延迟约 15 分钟' + (message.stale ? ' · 缓存数据' : '') + '</div></div>' +
       groups +
       '<div class="detail-main"><section class="chart-panel">' +
       '<div class="chart-tabs">' +
@@ -128,9 +164,11 @@
       '<button class="chart-tab" data-action="chart" data-chart="day">日K</button>' +
       '<button class="chart-tab" data-action="chart" data-chart="week">周K</button>' +
       '<button class="chart-tab" data-action="chart" data-chart="month">月K</button>' +
+      '<button class="chart-tab" data-action="chart" data-chart="chip">筹码</button>' +
       '<button class="ghost chart-reload" data-action="reloadChart" title="刷新图表">↻</button>' +
       '</div><div class="chart-wrap"><canvas id="chart-canvas"></canvas>' +
       '<div id="chart-tooltip" class="chart-tooltip hidden"></div>' +
+      '<div id="chart-stale" class="chart-stale hidden">缓存数据</div>' +
       '<div id="chart-loading" class="chart-loading">正在加载图表…</div></div></section>' +
       '<aside class="side-panel">' + sideHtml + '</aside></div>';
 
@@ -158,6 +196,7 @@
     document.querySelectorAll('.chart-tab').forEach(function (tab) {
       tab.classList.toggle('active', tab.dataset.chart === chart);
     });
+    setChartStale(false);
     vscode.postMessage({ type: 'chart', chart: chart, force: !!force });
   }
 
@@ -390,6 +429,77 @@
     }
   }
 
+  function drawChip(canvas, data) {
+    const canvasBox = setupCanvas(canvas);
+    const ctx = canvasBox.ctx;
+    const w = canvasBox.w;
+    const h = canvasBox.h;
+    const left = 58;
+    const right = 18;
+    const top = 30;
+    const bottom = 30;
+    const plotW = Math.max(1, w - left - right);
+    const plotH = Math.max(1, h - top - bottom);
+    const points = (data.points || []).filter(function (point) { return num(point.ratio) > 0; });
+    if (points.length === 0) { return; }
+
+    const minPrice = num(points[0].price);
+    const maxPrice = num(points[points.length - 1].price);
+    const priceSpan = maxPrice - minPrice || 1;
+    const maxRatio = Math.max.apply(null, points.map(function (point) { return num(point.ratio); })) * 1.08 || 0.01;
+    const xOf = function (ratio) { return left + num(ratio) / maxRatio * plotW; };
+    const yOf = function (price) { return top + (maxPrice - num(price)) / priceSpan * plotH; };
+
+    ctx.font = '10px sans-serif';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gx = left + plotW * i / 4;
+      ctx.strokeStyle = colors.grid;
+      ctx.beginPath(); ctx.moveTo(gx, top); ctx.lineTo(gx, top + plotH); ctx.stroke();
+      ctx.fillStyle = colors.muted;
+      ctx.textAlign = 'center';
+      ctx.fillText((maxRatio * i / 4 * 100).toFixed(0) + '%', gx, h - 12);
+
+      const gy = top + plotH * i / 4;
+      ctx.strokeStyle = colors.grid;
+      ctx.beginPath(); ctx.moveTo(left, gy); ctx.lineTo(w - right, gy); ctx.stroke();
+      ctx.fillStyle = colors.muted;
+      ctx.textAlign = 'right';
+      ctx.fillText((maxPrice - priceSpan * i / 4).toFixed(2), left - 6, gy + 3);
+    }
+
+    const rowH = Math.max(1.2, plotH / points.length * 0.86);
+    points.forEach(function (point) {
+      const y = yOf(point.price) - rowH / 2;
+      ctx.fillStyle = point.profit ? colors.up : colors.down;
+      ctx.globalAlpha = 0.82;
+      ctx.fillRect(left, y, Math.max(1, xOf(point.ratio) - left), rowH);
+    });
+    ctx.globalAlpha = 1;
+
+    const marker = function (price, color, label) {
+      const value = num(price);
+      if (value < minPrice || value > maxPrice) { return; }
+      const y = yOf(value);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(w - right, y); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, left + 4, y - 3);
+    };
+    marker(data.currentPrice, colors.muted, '现价 ' + num(data.currentPrice).toFixed(2));
+    marker(data.avgCost, colors.line, '平均成本 ' + num(data.avgCost).toFixed(2));
+
+    ctx.fillStyle = colors.muted;
+    ctx.textAlign = 'left';
+    ctx.fillText('获利 ' + num(data.profitRatio).toFixed(1) + '%  ·  90%成本 ' +
+      num(data.range90 && data.range90.low).toFixed(2) + '~' + num(data.range90 && data.range90.high).toFixed(2) +
+      '  ·  集中度 ' + num(data.range90 && data.range90.concentration).toFixed(1) + '%', left, 16);
+  }
+
   function drawChart() {
     const canvas = document.getElementById('chart-canvas');
     const loading = document.getElementById('chart-loading');
@@ -403,6 +513,8 @@
     if (loading) { loading.classList.add('hidden'); }
     if (currentChart === 'trend') {
       drawTrend(canvas, chartData);
+    } else if (currentChart === 'chip') {
+      drawChip(canvas, chartData);
     } else {
       drawKline(canvas, chartData);
     }
@@ -415,14 +527,18 @@
       if (tooltip) { tooltip.classList.add('hidden'); }
       return;
     }
-    const items = currentChart === 'trend' ? chartData.points : chartData;
+    const items = currentChart === 'trend' || currentChart === 'chip' ? chartData.points : chartData;
     const item = items && items[hoverIndex];
     if (!item) {
       tooltip.classList.add('hidden');
       return;
     }
     let html;
-    if (currentChart === 'trend') {
+    if (currentChart === 'chip') {
+      html = '<div>成本 <b>' + esc(num(item.price).toFixed(2)) + '</b> 元</div>' +
+        '<div>占比 <b>' + (num(item.ratio) * 100).toFixed(2) + '%</b></div>' +
+        '<div class="' + (item.profit ? 'up' : 'down') + '">' + (item.profit ? '获利筹码' : '套牢筹码') + '</div>';
+    } else if (currentChart === 'trend') {
       const change = num(item.price) - num(chartData.preClose);
       const pct = chartData.preClose ? change / num(chartData.preClose) * 100 : 0;
       html = '<div>' + esc(item.time) + '</div><div>价格 <b>' + esc(item.price.toFixed(2)) + '</b></div>' +
@@ -491,15 +607,24 @@
       return;
     }
     const rect = canvas.getBoundingClientRect();
-    const left = 54;
-    const right = currentChart === 'trend' ? 56 : 12;
-    const plotW = Math.max(1, rect.width - left - right);
-    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left - left) / plotW));
-    const items = currentChart === 'trend' ? chartData.points : chartData;
+    const items = currentChart === 'trend' || currentChart === 'chip' ? chartData.points : chartData;
     if (!items || !items.length) {
       return;
     }
-    const index = Math.round(ratio * (items.length - 1));
+    let index;
+    if (currentChart === 'chip') {
+      const top = 30;
+      const bottom = 30;
+      const plotH = Math.max(1, rect.height - top - bottom);
+      const ratioY = Math.max(0, Math.min(1, (event.clientY - rect.top - top) / plotH));
+      index = Math.round(ratioY * (items.length - 1));
+    } else {
+      const left = 54;
+      const right = currentChart === 'trend' ? 56 : 12;
+      const plotW = Math.max(1, rect.width - left - right);
+      const ratioX = Math.max(0, Math.min(1, (event.clientX - rect.left - left) / plotW));
+      index = Math.round(ratioX * (items.length - 1));
+    }
     if (index !== hoverIndex) {
       hoverIndex = index;
       drawChart();
@@ -568,12 +693,14 @@
         chartData = message.data;
         chartLoading = false;
         hoverIndex = -1;
+        setChartStale(!!message.stale);
         drawChart();
       }
     } else if (message.type === 'chartError') {
       if (message.chart === currentChart) {
         chartLoading = false;
         chartData = null;
+        setChartStale(false);
         const loading = document.getElementById('chart-loading');
         if (loading) {
           loading.textContent = message.message || '图表加载失败';

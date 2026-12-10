@@ -1,4 +1,5 @@
 import { Market, parseStockCode, SearchResult } from '../models/stock';
+import { fetchText } from './http';
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const cache = new Map<string, { items: SearchResult[]; at: number }>();
@@ -7,23 +8,6 @@ function decodeUnicode(text: string): string {
   return text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) =>
     String.fromCharCode(parseInt(hex, 16))
   );
-}
-
-async function fetchWithTimeout(url: string, timeoutMs = 6000): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'Mozilla/5.0 (StockViewer)' },
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    return await response.text();
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function parseHint(hint: string): SearchResult | undefined {
@@ -67,12 +51,14 @@ export async function searchStocks(keyword: string): Promise<SearchResult[]> {
   }
 
   let items: SearchResult[] = [];
+  let sourceAvailable = false;
   try {
     const url = `https://smartbox.gtimg.cn/s3/?q=${encodeURIComponent(term)}&t=all`;
-    const text = await fetchWithTimeout(url);
+    const text = await fetchText(url, { timeoutMs: 6000, retries: 1 });
     const match = text.match(/v_hint="([^"]*)"/);
     if (match) {
       items = match[1].split('^').map(parseHint).filter((item): item is SearchResult => !!item);
+      sourceAvailable = true;
     }
   } catch {
     // 搜索接口不可用时，允许直接输入代码添加
@@ -85,6 +71,8 @@ export async function searchStocks(keyword: string): Promise<SearchResult[]> {
     }
   }
 
-  cache.set(cacheKey, { items, at: Date.now() });
+  if (sourceAvailable) {
+    cache.set(cacheKey, { items, at: Date.now() });
+  }
   return items;
 }

@@ -7,7 +7,8 @@ import {
   StockQuote,
   WatchItem,
 } from '../models/stock';
-import { ChartPeriod, getKlines, getTrends } from '../services/chartService';
+import { ChartPeriod, getKlines, getTrends, TrendData } from '../services/chartService';
+import { getChipDistribution } from '../services/chipService';
 import { searchStocks } from '../services/searchService';
 import { getOrderBook, getQuote, getQuotes } from '../services/stockApi';
 import { WatchlistService } from '../services/watchlistService';
@@ -100,10 +101,13 @@ export class StockPanelProvider implements vscode.Disposable {
           name: item.name || valid?.name || item.displayCode,
           code: item.displayCode,
           market: marketLabel(item.market),
+          marketType: item.market,
+          changePercentValue: valid?.changePercent ?? 0,
           price: valid ? formatNumber(valid.price, valid.price < 10 ? 3 : 2) : '--',
           change: valid ? `${valid.change >= 0 ? '+' : ''}${formatNumber(valid.change)}` : '--',
           changePercent: valid ? `${valid.changePercent >= 0 ? '+' : ''}${formatNumber(valid.changePercent)}%` : '--',
           up: valid ? valid.changePercent >= 0 : false,
+          stale: valid?.stale ?? false,
           failed: quote instanceof Error,
         };
       });
@@ -142,6 +146,7 @@ export class StockPanelProvider implements vscode.Disposable {
         change: `${sign}${formatNumber(quote.change)}`,
         changePercent: `${sign}${formatNumber(quote.changePercent)}%`,
         up: quote.changePercent >= 0,
+        stale: !!quote.stale,
         source: quote.source,
         updatedAt: new Date(quote.updatedAt).toLocaleTimeString('zh-CN'),
         watched: this.watchlist.has(quote.key),
@@ -261,12 +266,11 @@ export class StockPanelProvider implements vscode.Disposable {
       }
       case 'refresh': {
         await vscode.commands.executeCommand('stockViewer.refreshWatchlist');
-        await this.render(true);
         break;
       }
       case 'chart': {
         const chart = String(message.chart || 'trend') as ChartPeriod;
-        if (chart !== 'trend' && chart !== 'day' && chart !== 'week' && chart !== 'month') {
+        if (chart !== 'trend' && chart !== 'day' && chart !== 'week' && chart !== 'month' && chart !== 'chip') {
           return;
         }
         if (!this.currentKey) {
@@ -279,13 +283,28 @@ export class StockPanelProvider implements vscode.Disposable {
           return;
         }
         try {
-          const data = chart === 'trend'
-            ? await getTrends(stock, !!message.force)
-            : await getKlines(stock, chart, !!message.force);
+          let data: unknown;
+          let stale = false;
+          if (chart === 'chip') {
+            if (stock.market !== 'cn') {
+              this.post({ type: 'chartError', chart, message: '筹码分布目前仅支持 A 股' });
+              return;
+            }
+            const quote = await getQuote(stock, false);
+            const chip = await getChipDistribution(stock, quote.price, quote.floatShares, !!message.force);
+            data = chip;
+            stale = !!chip.stale;
+          } else if (chart === 'trend') {
+            const trend = await getTrends(stock, !!message.force);
+            data = trend;
+            stale = !!(trend as TrendData | undefined)?.stale;
+          } else {
+            data = await getKlines(stock, chart, !!message.force);
+          }
           if (!data || (Array.isArray(data) && data.length === 0)) {
             this.post({ type: 'chartError', chart, message: '暂无图表数据' });
           } else {
-            this.post({ type: 'chartData', chart, data });
+            this.post({ type: 'chartData', chart, data, stale });
           }
         } catch (error) {
           this.post({
