@@ -2,7 +2,7 @@
   "name": "garlic-chives",
   "displayName": "韭菜日记 (Garlic Chives)",
   "description": "在 VS Code 中记录你的韭菜人生：查看公开股票行情、管理自选股、看分时与 K 线趋势图",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": "dongkai",
   "license": "MIT",
   "icon": "images/icon.png",
