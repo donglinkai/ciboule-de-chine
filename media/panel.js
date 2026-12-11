@@ -43,10 +43,16 @@
     }, 5000);
   }
 
-  function setChartStale(stale) {
+  function setChartStale(stale, source) {
     const el = document.getElementById('chart-stale');
-    if (el) {
-      el.classList.toggle('hidden', !stale);
+    if (!el) { return; }
+    const fallback = !!source && source !== '东方财富';
+    const show = !!stale || fallback;
+    el.classList.toggle('hidden', !show);
+    if (show) {
+      el.textContent = stale
+        ? '缓存数据' + (source ? ' · ' + source : '')
+        : '数据来源：' + source;
     }
   }
 
@@ -727,7 +733,7 @@
         chartData = message.data;
         chartLoading = false;
         hoverIndex = -1;
-        setChartStale(!!message.stale);
+        setChartStale(!!message.stale, message.data && message.data.source);
         drawChart();
       }
     } else if (message.type === 'chartError') {
