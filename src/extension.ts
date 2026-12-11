@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { marketLabel, parseStockCode, SearchResult, WatchItem } from './models/stock';
 import { StockPanelProvider } from './providers/stockPanelProvider';
-import { WatchlistProvider, WatchTreeItem } from './providers/watchlistProvider';
+import { WatchlistWebviewProvider } from './providers/watchlistWebviewProvider';
 import { searchStocks } from './services/searchService';
 import { WatchlistService } from './services/watchlistService';
 
@@ -15,10 +15,11 @@ let refreshing = false;
 
 export function activate(context: vscode.ExtensionContext): void {
   const watchlist = new WatchlistService(context);
-  const tree = new WatchlistProvider(watchlist, context.extensionUri);
-  const treeView = vscode.window.createTreeView('stockViewer.watchlist', {
-    treeDataProvider: tree,
-    dragAndDropController: tree,
+  const sidebar = new WatchlistWebviewProvider(context, watchlist, (removed) => {
+    lastRemoved = removed;
+  });
+  const sidebarRegistration = vscode.window.registerWebviewViewProvider('stockViewer.watchlist', sidebar, {
+    webviewOptions: { retainContextWhenHidden: true },
   });
   const panel = new StockPanelProvider(context, watchlist, (removed) => {
     lastRemoved = removed;
@@ -26,18 +27,16 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   statusBar.command = 'stockViewer.openWatchlist';
-  context.subscriptions.push(watchlist, tree, treeView, panel, statusBar);
+  context.subscriptions.push(watchlist, sidebar, sidebarRegistration, panel, statusBar);
 
   function updateStatusBar(): void {
     const config = vscode.workspace.getConfiguration('ciboule');
     const count = watchlist.getItems().length;
-    treeView.title = `自选股 (${count})`;
-    treeView.message = count === 0 ? '点击 + 添加第一只自选股' : undefined;
     if (!config.get<boolean>('showStatusBar', true) || count === 0) {
       statusBar.hide();
       return;
     }
-    const average = tree.getAverageChange();
+    const average = sidebar.getAverageChange();
     const sign = average >= 0 ? '+' : '';
     const scheme = config.get<string>('colorScheme', 'cn');
     const upColor = scheme === 'cn' ? 'charts.red' : 'charts.green';
@@ -57,7 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     refreshing = true;
     try {
-      await tree.refresh(force);
+      await sidebar.refresh(force);
       await panel.refresh(panelForce);
       updateStatusBar();
     } finally {
@@ -134,7 +133,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (added) {
         void vscode.window.showInformationMessage(`已加入自选：${result.name}`);
       }
-      await tree.refresh(false);
+      await sidebar.refresh(false);
       panel.show('detail', result.key);
       updateStatusBar();
     });
@@ -190,8 +189,8 @@ export function activate(context: vscode.ExtensionContext): void {
     await refreshAll(true, true);
   });
 
-  register('stockViewer.removeFromWatchlist', async (item?: WatchTreeItem) => {
-    const key = item?.watchKey;
+  register('stockViewer.removeFromWatchlist', async (arg?: string | { watchKey?: string }) => {
+    const key = typeof arg === 'string' ? arg : arg?.watchKey;
     if (!key) {
       return;
     }
@@ -209,9 +208,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   });
 
-  register('stockViewer.pinToTop', async (item?: WatchTreeItem) => {
-    if (item?.watchKey) {
-      await watchlist.pinToTop(item.watchKey);
+  register('stockViewer.pinToTop', async (arg?: string | { watchKey?: string }) => {
+    const key = typeof arg === 'string' ? arg : arg?.watchKey;
+    if (key) {
+      await watchlist.pinToTop(key);
     }
   });
 

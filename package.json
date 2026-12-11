@@ -88,6 +88,7 @@
     "views": {
       "stockViewer": [
         {
+          "type": "webview",
           "id": "stockViewer.watchlist",
           "name": "自选股",
           "contextualTitle": "Stock Viewer"
@@ -110,23 +111,6 @@
           "command": "stockViewer.refreshWatchlist",
           "when": "view == stockViewer.watchlist",
           "group": "navigation@3"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "stockViewer.removeFromWatchlist",
-          "when": "view == stockViewer.watchlist && viewItem == watchlistItem",
-          "group": "inline"
-        },
-        {
-          "command": "stockViewer.pinToTop",
-          "when": "view == stockViewer.watchlist && viewItem == watchlistItem",
-          "group": "2_modify"
-        },
-        {
-          "command": "stockViewer.removeFromWatchlist",
-          "when": "view == stockViewer.watchlist && viewItem == watchlistItem",
-          "group": "2_modify"
         }
       ],
       "editor/context": [

@@ -51,6 +51,8 @@
   }
 
   function renderList(message) {
+    const previousInput = document.getElementById('add-input');
+    const preservedKeyword = previousInput ? previousInput.value : '';
     const rows = message.rows || [];
     const validRows = rows.filter(function (row) { return !row.failed; });
     const average = validRows.length
@@ -79,7 +81,9 @@
             '<td class="num change-col ' + changeCls + '">' + esc(row.change) + '</td>' +
             '<td class="num"><span class="change-pill ' + changeCls +
             '" style="--bar:' + bar + '%">' + arrow + esc(row.changePercent) + '</span></td>' +
-            '<td class="num action-col"><button class="remove" data-action="remove" data-key="' + esc(row.key) +
+            '<td class="num action-col"><button class="row-action pin" data-action="pin" data-key="' + esc(row.key) +
+            '" title="置顶自选" aria-label="置顶 ' + esc(row.name) + '">↑</button>' +
+            '<button class="row-action remove" data-action="remove" data-key="' + esc(row.key) +
             '" title="移除自选" aria-label="移除 ' + esc(row.name) + '">✕</button></td>' +
             '</tr>';
         }).join('')
@@ -109,7 +113,10 @@
 
     const input = document.getElementById('add-input');
     if (input) {
-      input.focus();
+      input.value = preservedKeyword;
+      if (!rows.length || message.focusInput) {
+        input.focus();
+      }
     }
   }
 
@@ -738,4 +745,5 @@
   });
 
   window.addEventListener('resize', drawChart);
+  vscode.postMessage({ type: 'ready' });
 })();

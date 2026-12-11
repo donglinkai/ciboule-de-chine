@@ -230,6 +230,10 @@ export class StockPanelProvider implements vscode.Disposable {
         await this.render();
         break;
       }
+      case 'pin': {
+        await vscode.commands.executeCommand('stockViewer.pinToTop', String(message.key || ''));
+        break;
+      }
       case 'undo': {
         await vscode.commands.executeCommand('stockViewer.undoRemove');
         break;
